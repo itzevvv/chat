@@ -1,8 +1,10 @@
 package req
 
 import (
-	"fmt"
 	"encoding/json"
+	"fmt"
+
+	"github.com/not-nan/chat/common/chatty"
 )
 
 type Message interface {
@@ -19,7 +21,33 @@ func (b BaseMessage) GetType() string {
 
 type JoinMessage struct {
 	BaseMessage
-	Chat string `json:"chat"`
+}
+
+type ChatMessage struct {
+	BaseMessage
+
+	Channel int    `json:"channel"`
+	Content string `json:"content"`
+}
+
+type Author struct {
+	Handle string `json:"handle"`
+	Did    string `json:"did"`
+}
+
+// TODO: Better message types
+type NewChatMessage struct {
+	BaseMessage
+
+	Author  Author             `json:"author"`
+	Channel chatty.ChatChannel `json:"channel"`
+	Content string             `json:"content"`
+}
+
+type AuthRequest struct {
+	BaseMessage
+
+	Token string `json:"token"`
 }
 
 func UnmarshalMessage(data []byte) (Message, error) {
@@ -35,6 +63,26 @@ func UnmarshalMessage(data []byte) (Message, error) {
 			return nil, err
 		}
 		return jm, nil
+	case "message":
+		var cm ChatMessage
+		if err := json.Unmarshal(data, &cm); err != nil {
+			return nil, err
+		}
+		return cm, nil
+	case "new_message":
+		var nm NewChatMessage
+		if err := json.Unmarshal(data, &nm); err != nil {
+			return nil, err
+		}
+
+		return nm, nil
+	case "auth":
+		var au AuthRequest
+		if err := json.Unmarshal(data, &au); err != nil {
+			return nil, err
+		}
+
+		return au, nil
 	default:
 		return nil, fmt.Errorf("Unknown message type: %s", base.Type)
 	}

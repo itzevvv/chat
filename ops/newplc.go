@@ -1,12 +1,12 @@
 package main
 
 import (
+	"context"
 	"log"
 	"os"
-	"context"
 
-	"github.com/not-nan/chat/common/plc"
 	"github.com/bluesky-social/indigo/atproto/crypto"
+	"github.com/not-nan/chat/common/plc"
 )
 
 func main() {
@@ -24,7 +24,7 @@ func main() {
 	}
 
 	client, err := plc.NewClient(&plc.ClientArgs{
-		Hostname: "data.jeroba.xyz",
+		Hostname:    "data.jeroba.xyz",
 		RotationKey: rkbytes,
 	})
 	if err != nil {

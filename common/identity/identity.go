@@ -32,7 +32,6 @@ type DidDocService struct {
 	ServiceEndpoint string `json:"serviceEndpoint"`
 }
 
-
 func FetchDidDoc(ctx context.Context, cli *http.Client, did string) (*DidDoc, error) {
 	if cli == nil {
 		cli = util.RobustHTTPClient()

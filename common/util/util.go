@@ -1,19 +1,20 @@
 package util
 
 import (
-	"net/http"
-	"encoding/json"
 	"bytes"
-	"io"
+	"encoding/json"
 	"fmt"
+	"io"
+	"log"
+	"net/http"
 )
 
 func GetDefault[O any]() O {
-    var zero O
-    return zero
+	var zero O
+	return zero
 }
 
-func PostJson[I any](h *http.Client, endpoint string, body I) ([]byte, error) {
+func PostJson[I any](h *http.Client, endpoint string, headers map[string]string, body I) ([]byte, error) {
 	b, err := json.Marshal(body)
 	if err != nil {
 		return nil, err
@@ -25,6 +26,11 @@ func PostJson[I any](h *http.Client, endpoint string, body I) ([]byte, error) {
 	}
 
 	request.Header.Add("content-type", "application/json")
+
+	for k, v := range headers {
+		log.Println("header", "\""+k+"\"", headers[v])
+		request.Header.Add(k, v)
+	}
 
 	resp, err := h.Do(request)
 	if err != nil {
