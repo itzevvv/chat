@@ -1,4 +1,4 @@
-package plc 
+package plc
 
 import (
 	"bytes"
@@ -9,25 +9,25 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"net/url"
 	"strings"
-	"log"
 
 	"github.com/bluesky-social/indigo/atproto/crypto"
-	"github.com/bluesky-social/indigo/util"
 	"github.com/bluesky-social/indigo/atproto/data"
+	"github.com/bluesky-social/indigo/util"
 	cbg "github.com/whyrusleeping/cbor-gen"
 )
 
 type Operation struct {
-	Type                string                               `json:"type"`
-	VerificationMethods map[string]string                    `json:"verificationMethods"`
-	RotationKeys        []string                             `json:"rotationKeys"`
-	AlsoKnownAs         []string                             `json:"alsoKnownAs"`
+	Type                string                      `json:"type"`
+	VerificationMethods map[string]string           `json:"verificationMethods"`
+	RotationKeys        []string                    `json:"rotationKeys"`
+	AlsoKnownAs         []string                    `json:"alsoKnownAs"`
 	Services            map[string]OperationService `json:"services"`
-	Prev                *string                              `json:"prev"`
-	Sig                 string                               `json:"sig,omitempty"`
+	Prev                *string                     `json:"prev"`
+	Sig                 string                      `json:"sig,omitempty"`
 }
 
 type OperationService struct {
@@ -61,7 +61,7 @@ func (po *Operation) MarshalCBOR() ([]byte, error) {
 type Client struct {
 	h           *http.Client
 	service     string
-	Hostname string
+	Hostname    string
 	rotationKey *crypto.PrivateKeyK256
 }
 
@@ -69,7 +69,7 @@ type ClientArgs struct {
 	H           *http.Client
 	Service     string
 	RotationKey []byte
-	Hostname string
+	Hostname    string
 }
 
 func NewClient(args *ClientArgs) (*Client, error) {
@@ -90,11 +90,11 @@ func NewClient(args *ClientArgs) (*Client, error) {
 		h:           args.H,
 		service:     args.Service,
 		rotationKey: rk,
-		Hostname: args.Hostname,
+		Hostname:    args.Hostname,
 	}, nil
 }
 
-func (c *Client) CreateDID(sigkey *crypto.PrivateKeyK256, recovery string, handle string) (string, *Operation, error) {
+func (c *Client) CreateAccountDID(sigkey *crypto.PrivateKeyK256, recovery string, handle string) (string, *Operation, error) {
 	pubsigkey, err := sigkey.PublicKey()
 	if err != nil {
 		return "", nil, err
@@ -128,7 +128,61 @@ func (c *Client) CreateDID(sigkey *crypto.PrivateKeyK256, recovery string, handl
 		},
 		Services: map[string]OperationService{
 			"chat": {
+				// TODO: Change this to "ChatAccountServer" or equivalent
 				Type:     "ChatDataServer",
+				Endpoint: "https://" + c.Hostname,
+			},
+		},
+		Prev: nil,
+	}
+
+	if err := c.SignOp(sigkey, &op); err != nil {
+		return "", nil, err
+	}
+
+	did, err := DidFromOp(&op)
+	if err != nil {
+		return "", nil, err
+	}
+
+	return did, &op, nil
+}
+
+func (c *Client) CreateChatServerDID(sigkey *crypto.PrivateKeyK256, recovery string, handle string) (string, *Operation, error) {
+	pubsigkey, err := sigkey.PublicKey()
+	if err != nil {
+		return "", nil, err
+	}
+
+	pubrotkey, err := c.rotationKey.PublicKey()
+	if err != nil {
+		return "", nil, err
+	}
+
+	// todo
+	rotationKeys := []string{pubrotkey.DIDKey()}
+	if recovery != "" {
+		rotationKeys = func(recovery string) []string {
+			newRotationKeys := []string{recovery}
+			for _, k := range rotationKeys {
+				newRotationKeys = append(newRotationKeys, k)
+			}
+			return newRotationKeys
+		}(recovery)
+	}
+
+	op := Operation{
+		Type: "plc_operation",
+		VerificationMethods: map[string]string{
+			"chat": pubsigkey.DIDKey(),
+		},
+		RotationKeys: rotationKeys,
+		AlsoKnownAs: []string{
+			"at://" + handle,
+		},
+		Services: map[string]OperationService{
+			"chat": {
+				Type:     "ChatHostServer",
 				Endpoint: "https://" + c.Hostname,
 			},
 		},

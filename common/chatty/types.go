@@ -1,29 +1,27 @@
 package chatty
 
-type ChatChannel struct {
+type User struct {
+	Did    string `json:"did"`
+	Handle string `json:"handle"`
+}
+
+type Message struct {
+	User    *User  `json:"user,omitempty"`
+	Content string `json:"content"`
+}
+
+type Channel struct {
+	Id   string
 	Name string
-	Id   int
 }
 
 type ChatServer struct {
-	Channels []ChatChannel
-
-	inServer   []string
-	challenges map[string]string
+	Did      string
+	Users    []User
+	Channels []Channel
 }
 
-func NewDemoServer() *ChatServer {
-	s := &ChatServer{
-		Channels: []ChatChannel{
-			{
-				Id:   0,
-				Name: "chat",
-			},
-		},
-
-		inServer:   nil,
-		challenges: make(map[string]string),
-	}
-
-	return s
+type ChatServerId struct {
+	Did    string `json:"did"`
+	Handle string `json:"handle"`
 }

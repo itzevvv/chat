@@ -3,11 +3,37 @@ package util
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
+	"math/rand"
 	"net/http"
+	"time"
+
+	"github.com/bluesky-social/indigo/atproto/crypto"
+	"github.com/mr-tron/base58"
+	"github.com/not-nan/chat/common/identity"
 )
+
+const IdCharacters = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+
+func GenerateId(length int) (string, error) {
+	if length < 6 {
+		return "", errors.New("length must be at least 6")
+	}
+
+	r := rand.New(rand.NewSource(time.Now().UnixNano()))
+
+	generatedId := ""
+
+	for range length {
+		index := r.Intn(len(IdCharacters))
+		generatedId += string([]rune(IdCharacters)[index])
+	}
+
+	return generatedId, nil
+}
 
 func GetDefault[O any]() O {
 	var zero O
@@ -71,4 +97,30 @@ func ReplyErrorJson(w http.ResponseWriter, msg string, status int) {
 		return
 	}
 	http.Error(w, string(b), status)
+}
+
+func GetPublicKeyForDid(diddoc *identity.DidDoc, did string) (*crypto.PublicKeyK256, error) {
+	var keyb58 string
+	for _, verification := range diddoc.VerificationMethods {
+		if verification.Id == did+"#chat" {
+			keyb58 = verification.PublicKeyMultibase
+			break
+		}
+	}
+
+	if keyb58 == "" {
+		return nil, errors.New("no public key found for chat")
+	}
+
+	keyBytes, err := base58.Decode(keyb58[1:])
+	if err != nil {
+		return nil, err
+	}
+
+	key, err := crypto.ParsePublicBytesK256(keyBytes[2:])
+	if err != nil {
+		return nil, err
+	}
+
+	return key, nil
 }

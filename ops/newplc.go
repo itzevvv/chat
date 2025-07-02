@@ -41,7 +41,7 @@ func main() {
 		panic(err)
 	}
 
-	did, op, err := client.CreateDID(key, "", "test.jeroba.xyz")
+	did, op, err := client.CreateAccountDID(key, "", "test.jeroba.xyz")
 	if err != nil {
 		panic(err)
 	}

@@ -1,2 +1,4 @@
 *.pem
 .env
+tempdata1.json
+tempdata2.json
