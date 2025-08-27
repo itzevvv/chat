@@ -3,7 +3,7 @@ package main
 import (
 	"log"
 
-	"github.com/not-nan/chat/common/chatty/events"
+	"github.com/itzevvv/chat/common/chatty/events"
 )
 
 type EventManager struct {

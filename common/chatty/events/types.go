@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/not-nan/chat/common/chatty"
+	"github.com/itzevvv/chat/common/chatty"
 )
 
 type Event interface {

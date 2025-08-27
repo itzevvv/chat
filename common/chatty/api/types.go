@@ -1,6 +1,6 @@
 package api
 
-import "github.com/not-nan/chat/common/chatty"
+import "github.com/itzevvv/chat/common/chatty"
 
 type JoinAttemptUseThisOne struct {
 	// User's Distributed Identifier (DID)

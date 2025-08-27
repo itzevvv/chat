@@ -6,7 +6,7 @@ import (
 	"os"
 
 	"github.com/bluesky-social/indigo/atproto/crypto"
-	"github.com/not-nan/chat/common/plc"
+	"github.com/itzevvv/chat/common/plc"
 )
 
 func main() {

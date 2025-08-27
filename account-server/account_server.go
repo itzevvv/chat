@@ -10,8 +10,9 @@ import (
 	"github.com/bluesky-social/indigo/atproto/crypto"
 	atutil "github.com/bluesky-social/indigo/util"
 	"github.com/gorilla/websocket"
-	"github.com/not-nan/chat/common/chatty"
-	"github.com/not-nan/chat/common/util"
+	"github.com/itzevvv/chat/common/chatty"
+	"github.com/itzevvv/chat/common/util"
+	_ "modernc.org/sqlite"
 )
 
 type UserAccountInfo struct {

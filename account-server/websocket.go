@@ -11,9 +11,9 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
-	"github.com/not-nan/chat/common/chatty/api"
-	"github.com/not-nan/chat/common/chatty/events"
-	"github.com/not-nan/chat/common/util"
+	"github.com/itzevvv/chat/common/chatty/api"
+	"github.com/itzevvv/chat/common/chatty/events"
+	"github.com/itzevvv/chat/common/util"
 )
 
 func closeWithErr(conn *websocket.Conn, msg string) {

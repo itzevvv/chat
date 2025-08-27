@@ -6,7 +6,7 @@ import (
 	"net/http"
 
 	"github.com/gorilla/websocket"
-	"github.com/not-nan/chat/common/chatty/events"
+	"github.com/itzevvv/chat/common/chatty/events"
 )
 
 var socketUpgrader = websocket.Upgrader{

@@ -9,9 +9,9 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/not-nan/chat/common/chatty"
-	"github.com/not-nan/chat/common/chatty/api"
-	"github.com/not-nan/chat/common/util"
+	"github.com/itzevvv/chat/common/chatty"
+	"github.com/itzevvv/chat/common/chatty/api"
+	"github.com/itzevvv/chat/common/util"
 )
 
 func (s *AccountServer) HandleChannelMessages(w http.ResponseWriter, req *http.Request) {

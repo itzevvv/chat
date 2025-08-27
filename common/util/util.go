@@ -12,8 +12,8 @@ import (
 	"time"
 
 	"github.com/bluesky-social/indigo/atproto/crypto"
+	"github.com/itzevvv/chat/common/identity"
 	"github.com/mr-tron/base58"
-	"github.com/not-nan/chat/common/identity"
 )
 
 const IdCharacters = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"

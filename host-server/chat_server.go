@@ -5,9 +5,9 @@ import (
 	"errors"
 
 	"github.com/gorilla/websocket"
-	"github.com/not-nan/chat/common/chatty"
-	"github.com/not-nan/chat/common/identity"
-	"github.com/not-nan/chat/common/util"
+	"github.com/itzevvv/chat/common/chatty"
+	"github.com/itzevvv/chat/common/identity"
+	"github.com/itzevvv/chat/common/util"
 )
 
 // Represents a Chat Server data object that contains

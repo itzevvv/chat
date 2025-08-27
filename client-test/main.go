@@ -14,10 +14,10 @@ import (
 
 	atutil "github.com/bluesky-social/indigo/util"
 	"github.com/gorilla/websocket"
-	"github.com/not-nan/chat/common/chatty"
-	"github.com/not-nan/chat/common/chatty/api"
-	"github.com/not-nan/chat/common/chatty/events"
-	"github.com/not-nan/chat/common/util"
+	"github.com/itzevvv/chat/common/chatty"
+	"github.com/itzevvv/chat/common/chatty/api"
+	"github.com/itzevvv/chat/common/chatty/events"
+	"github.com/itzevvv/chat/common/util"
 )
 
 type ClientState int
