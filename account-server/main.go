@@ -11,16 +11,16 @@ import (
 func main() {
 	args := os.Args[1:]
 
-	s, err := NewAccountServer(args[0])
+	s, err := NewAccountServer()
 	if err != nil {
 		panic(err)
 	}
 
-	http.HandleFunc("/ws", s.wsHandler)
+	http.HandleFunc("/api/createWebsocket", s.wsHandler)
 
-	http.HandleFunc("/servers/{server}/channels/{channel}/messages", s.HandleChannelMessages)
-	http.HandleFunc("/sessions/create", s.HandleSessionCreate)
+	http.HandleFunc("/api/servers.postMessage", s.ServersPostMessage)
+	http.HandleFunc("/api/sessions.createSession", s.SessionsCreateSession)
 
-	log.Println("Server starting on :" + args[1])
-	log.Fatal(http.ListenAndServe(":"+args[1], nil))
+	log.Println("Server starting on :" + args[0])
+	log.Fatal(http.ListenAndServe(":"+args[0], nil))
 }

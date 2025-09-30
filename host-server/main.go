@@ -15,6 +15,8 @@ func main() {
 
 	http.HandleFunc("/ws", s.wsHandler)
 
+	http.HandleFunc("/api/servers.postMessage", s.ServersPostMessage)
+
 	http.HandleFunc("/channels/{channel}/messages", s.handleChannelMessage)
 
 	http.HandleFunc("/invites/{invite}", s.handleInvite)

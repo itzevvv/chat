@@ -45,3 +45,9 @@ type SessionLogin struct {
 type SessionToken struct {
 	Token string `json:"token"`
 }
+
+type PostMessage struct {
+	Server  string         `json:"server"`
+	Channel string         `json:"channel"`
+	Message chatty.Message `json:"message"`
+}

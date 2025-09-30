@@ -8,7 +8,9 @@ import (
 	"io"
 	"log"
 	"math/rand"
+	"net"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/bluesky-social/indigo/atproto/crypto"
@@ -123,4 +125,63 @@ func GetPublicKeyForDid(diddoc *identity.DidDoc, did string) (*crypto.PublicKeyK
 	}
 
 	return key, nil
+}
+
+func GetDidFromHandle(handle string) (string, error) {
+	resDid, err := checkForAtprotoDid(handle)
+
+	return resDid, err
+}
+
+func checkForAtprotoDid(handle string) (string, error) {
+	log.Println(handle)
+	txts, err := net.LookupTXT("_atproto." + handle)
+
+	if err == nil {
+		log.Println("Ok")
+		if len(txts) != 1 {
+			log.Println("error a")
+			return "", errors.New("invalid txt length")
+		}
+
+		log.Println(strings.Split(string(txts[0]), ":"))
+
+		did := strings.Split(string(txts[0]), "=")
+		if did[0] == "s" {
+			return "", errors.New("not did")
+		}
+
+		splitDid := strings.Split(string(did[1]), ":")
+		if splitDid[0] == "s" || splitDid[0] != "did" {
+			return "", errors.New("not did")
+		}
+
+		return did[1], nil
+	}
+
+	log.Println("bbbbb")
+
+	resp, err := http.Get("http://" + handle + "/.well-known/atproto-did")
+
+	if err != nil {
+		log.Println("error c")
+
+		return "", nil
+	}
+
+	defer resp.Body.Close()
+
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		log.Println("error d")
+		return "", nil
+	}
+
+	if strings.Split(string(body), ":")[0] != "did" {
+		return "", errors.New("not did")
+	}
+
+	log.Println("error e")
+
+	return "", errors.New("not did")
 }

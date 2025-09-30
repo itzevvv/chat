@@ -9,12 +9,11 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/itzevvv/chat/common/chatty"
 	"github.com/itzevvv/chat/common/chatty/api"
 	"github.com/itzevvv/chat/common/util"
 )
 
-func (s *AccountServer) HandleChannelMessages(w http.ResponseWriter, req *http.Request) {
+func (s *AccountServer) ServersPostMessage(w http.ResponseWriter, req *http.Request) {
 	if req.Method != http.MethodPost {
 		util.ReplyErrorJson(w, "Method not allowed", http.StatusMethodNotAllowed)
 		return
@@ -25,8 +24,6 @@ func (s *AccountServer) HandleChannelMessages(w http.ResponseWriter, req *http.R
 		return
 	}
 
-	req.Body = http.MaxBytesReader(w, req.Body, 1048576) // 1MB
-
 	token := req.Header.Get("X-Chatty-User-Session")
 
 	if token == "" {
@@ -34,93 +31,70 @@ func (s *AccountServer) HandleChannelMessages(w http.ResponseWriter, req *http.R
 		return
 	}
 
-	did := ""
-	//session := UserAccountData{}
+	if userDid, err := s.getUserDidFromUserToken(token); err == nil {
+		bytes, err := io.ReadAll(req.Body)
+		if err != nil {
+			log.Println("err reading body:", err.Error())
+			util.ReplyErrorJson(w, err.Error(), http.StatusBadRequest)
+			return
+		}
 
-	// Loop through accounts, and associated account tokens.
-	// Try to get user DID from connection
-	for uDid, sessions := range s.activeUserSessions {
-		for _, session := range sessions {
-			if session.Token == token {
-				did = uDid
+		postMessage, err := util.JsonUnmarshal[api.PostMessage](bytes) // json.NewDecoder(req.Body).Decode(&data)
+		if err != nil {
+			log.Println("WAFFLFLFLFLFFLFLFLFLFLFL")
+			log.Println("decode fail", err.Error())
+			util.ReplyErrorJson(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+
+		// attempt to get server by did
+		server, ok := s.activeChatSessions[userDid][postMessage.Server]
+
+		if !ok {
+			util.ReplyErrorJson(w, "server not valid", http.StatusBadRequest)
+			return
+		}
+
+		// attempt to get server jwt by did
+		sToken, ok := s.users[userDid].ServerTokens[postMessage.Server]
+
+		if !ok {
+			log.Println("AAAAAAAAAAAAAAAAA ")
+			util.ReplyErrorJson(w, "server not valid", http.StatusBadRequest)
+			return
+		}
+
+		channelValid := false
+		for _, channel := range server.ChatData.Channels {
+			if channel.Id == postMessage.Channel {
+				channelValid = true
 				break
 			}
 		}
 
-		if did != "" {
-			break
+		if !channelValid {
+			util.ReplyErrorJson(w, "channel not valid", http.StatusBadRequest)
+			return
 		}
-	}
 
-	if did == "" {
-		util.ReplyErrorJson(w, "token not valid", http.StatusBadRequest)
-		return
-	}
+		headers := make(map[string]string)
 
-	channelId := req.PathValue("channel")
-	serverDid := req.PathValue("server")
+		headers["X-Chatty-User-Session"] = sToken
 
-	// attempt to get server by did
-	server, ok := s.activeChatSessions[did][serverDid]
-
-	if !ok {
-		log.Println("BBBBBBBBBBBBBBBBBBBBB")
-		util.ReplyErrorJson(w, "server not valid", http.StatusBadRequest)
-		return
-	}
-
-	// attempt to get server jwt by did
-	sToken, ok := s.users[did].ServerTokens[serverDid]
-
-	if !ok {
-		log.Println("AAAAAAAAAAAAAAAAA ")
-		util.ReplyErrorJson(w, "server not valid", http.StatusBadRequest)
-		return
-	}
-
-	channelValid := false
-	for _, channel := range server.ChatData.Channels {
-		if channel.Id == channelId {
-			channelValid = true
-			break
+		// send data to chat server
+		bytes, err = util.PostJson(s.httpClient, "http://"+server.ChatData.Address+"/api/server.postMessage", headers, postMessage)
+		if err != nil {
+			log.Println("post fail", err.Error())
+			util.ReplyErrorJson(w, err.Error(), http.StatusBadRequest)
 		}
+
+		log.Println("received:", string(bytes[:]))
+	} else {
+		util.ReplyErrorJson(w, "Token invalid", http.StatusBadRequest)
 	}
-
-	if !channelValid {
-		util.ReplyErrorJson(w, "channel not valid", http.StatusBadRequest)
-		return
-	}
-
-	headers := make(map[string]string)
-
-	headers["X-Chatty-User-Session"] = sToken
-
-	bytes, err := io.ReadAll(req.Body)
-	if err != nil {
-		log.Println("err reading body:", err.Error())
-		util.ReplyErrorJson(w, err.Error(), http.StatusBadRequest)
-		return
-	}
-
-	data, err := util.JsonUnmarshal[chatty.Message](bytes) // json.NewDecoder(req.Body).Decode(&data)
-	if err != nil {
-		log.Println("WAFFLFLFLFLFFLFLFLFLFLFL")
-		log.Println("decode fail", err.Error())
-		util.ReplyErrorJson(w, err.Error(), http.StatusBadRequest)
-		return
-	}
-
-	// send data to chat server
-	bytes, err = util.PostJson(s.httpClient, "http://"+server.ChatData.Address+"/channels/"+channelId+"/messages", headers, data)
-	if err != nil {
-		log.Println("post fail", err.Error())
-		util.ReplyErrorJson(w, err.Error(), http.StatusBadRequest)
-	}
-
-	log.Println("received:", string(bytes[:]))
 }
 
-func (s *AccountServer) HandleSessionCreate(w http.ResponseWriter, r *http.Request) {
+func (s *AccountServer) SessionsCreateSession(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		util.ReplyErrorJson(w, "Method not allowed", http.StatusMethodNotAllowed)
 		return
@@ -136,13 +110,16 @@ func (s *AccountServer) HandleSessionCreate(w http.ResponseWriter, r *http.Reque
 	var session api.SessionLogin
 	err := json.NewDecoder(r.Body).Decode(&session)
 	if err != nil {
-		log.Println("CJCJCJCJCJCJJIOCJIODFIOJVDFJIOVDFVDFJIOJIO")
 		log.Println("decode fail", err.Error())
 		util.ReplyErrorJson(w, err.Error(), http.StatusBadRequest)
 		return
 	}
 
 	hash := ""
+
+	// get did
+	// pass to function
+	//data.CheckIfAccountExistsWithPassword()
 
 	// try to log in
 	// TODO: better probably more secure method, this is just

@@ -2,7 +2,6 @@ package main
 
 import (
 	"errors"
-	"log"
 	"net/http"
 	"os"
 	"sync"
@@ -11,36 +10,8 @@ import (
 	atutil "github.com/bluesky-social/indigo/util"
 	"github.com/gorilla/websocket"
 	"github.com/itzevvv/chat/common/chatty"
-	"github.com/itzevvv/chat/common/util"
 	_ "modernc.org/sqlite"
 )
-
-type UserAccountInfo struct {
-	Handle  string `json:"handle"`
-	Did     string `json:"did"`
-	KeyPath string `json:"keyPath"`
-	Hash    string `json:"hash"`
-}
-
-type AccountFileData struct {
-	UserInfo []UserAccountInfo `json:"users"`
-}
-
-/*type AccountServer struct {
-	httpClient *http.Client
-	// Active websocket connections to chat servers.
-	// The 'string' key is the JWT used to login.
-	chatConnections map[string]*websocket.Conn
-	chatServers     map[string]ChatServer
-	// Key = did
-	users map[string]UserAccountData
-	// Active websocket connections to user clients.
-	// The 'string' key is the DID of the user.
-	userConnections map[string]*websocket.Conn
-
-	userSessions map[string]AccountServerSessions
-	mutex        sync.RWMutex
-}*/
 
 type AccountServer struct {
 	httpClient *http.Client
@@ -87,45 +58,6 @@ type ChatServer struct {
 	UsersInServer []string
 }
 
-func loadUserAccounts(filePath string) (map[string]UserAccountData, error) {
-	log.Println("loading accounts")
-	bytes, err := os.ReadFile(filePath)
-	if err != nil {
-		log.Println("could not find user accounts file")
-		return nil, err
-	}
-
-	accounts, err := util.JsonUnmarshal[AccountFileData](bytes)
-	if err != nil {
-		log.Println("could not read user accounts file")
-		return nil, err
-	}
-
-	var accountData = make(map[string]UserAccountData)
-
-	for _, account := range accounts.UserInfo {
-		key, err := loadKey(account.KeyPath)
-		if err != nil {
-			log.Println("Could not load key for "+account.Handle+":", err.Error())
-			continue
-		}
-
-		accountData[account.Did] = UserAccountData{
-			ServerTokens: make(map[string]string),
-			UserAccount: chatty.User{
-				Did:    account.Did,
-				Handle: account.Handle,
-			},
-			Key:  key,
-			Hash: account.Hash,
-		}
-
-		log.Println("loaded account", account.Handle, "("+account.Did+")")
-	}
-
-	return accountData, nil
-}
-
 func loadKey(path string) (*crypto.PrivateKeyK256, error) {
 	rkbytes, err := os.ReadFile(path)
 	if err != nil {
@@ -139,15 +71,10 @@ func loadKey(path string) (*crypto.PrivateKeyK256, error) {
 	return rk, nil
 }
 
-func NewAccountServer(accountsPath string) (*AccountServer, error) {
-	accounts, err := loadUserAccounts(accountsPath)
-	if err != nil {
-		return nil, err
-	}
-
+func NewAccountServer() (*AccountServer, error) {
 	s := &AccountServer{
 		httpClient:         atutil.RobustHTTPClient(),
-		users:              accounts,
+		users:              make(map[string]UserAccountData),
 		activeUserSessions: make(map[string][]AccountServerSession),
 		activeChatSessions: make(map[string]map[string]ChatServerSession),
 	}
@@ -169,25 +96,16 @@ func (s *AccountServer) verifySessionToken(token string) (UserAccountData, error
 		}
 	}
 
-	return UserAccountData{}, errors.New("X-Chatty-User-Session is invalid")
+	return UserAccountData{}, errors.New("endpoint requires a valid X-Chatty-User-Session in headerd")
 }
 
-// https://accountserver.mrrp.lol/
-//		- https://accountserver.mrrp.lol/sessions/create
-//		- 	- POST { "handle": "example.accountserver.mrrp.lol", "password": "example123" }
-//			- receive token
-//			- token used
-// 				- to sign in to ws w/Auth event,
-//				- used in "X-Chatty-User-Session" header for HTTP requests
-//		- https://accountserver.mrrp.lol/servers/{server}/channels/{channel}/messages
-//			- { "content": "asdf" }
-//			- Verify if request OK
-//			- If request OK,
-// 				- POST https://chatserver.mrrp.lol/channels/{channel}/messages
-//				- Using session token
-// https://chatserver.mrrp.lol/
-//		- https://accountserver.mrrp.lol/channels/{channel}
-//			- Verify request
-//			- if OK,
-// 				- write to channel
-//				- send "MessageCreate" event to appropriate websocket clients
+func (s *AccountServer) getUserDidFromUserToken(token string) (string, error) {
+	for userDid, sessions := range s.activeUserSessions {
+		for _, session := range sessions {
+			if session.Token == token {
+				return userDid, nil
+			}
+		}
+	}
+	return "", errors.New("token not found")
+}

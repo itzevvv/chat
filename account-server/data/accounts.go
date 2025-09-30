@@ -67,6 +67,31 @@ func CreateAccount(did string, username string, passwordPlain string) error {
 	return nil
 }
 
-func CheckIfAccountExistsWithPassword(did string, passwordPlain string) {
+func CheckIfAccountExistsWithPassword(did string, passwordPlain string) error {
+	db := CreateAndOpenAccountDb()
+	defer db.Close()
 
+	rows, err := db.Query("SELECT did, passwordBcrypt FROM accounts WHERE did = ? LIMIT 1;", did)
+
+	if err != nil {
+		log.Println("Error occurred while attempting to check for account presence:", err)
+	}
+
+	defer rows.Close()
+
+	var (
+		foundDid    string
+		foundBcrypt string
+	)
+
+	err = rows.Scan(&foundDid, &foundBcrypt)
+	if err != nil {
+		log.Println("err while scanning:", err)
+	}
+
+	if err := bcrypt.CompareHashAndPassword([]byte(foundBcrypt), []byte(passwordPlain)); err != nil {
+		log.Println("err:", err)
+	}
+
+	return nil
 }
