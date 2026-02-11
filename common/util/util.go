@@ -144,18 +144,23 @@ func checkForAtprotoDid(handle string) (string, error) {
 			return "", errors.New("invalid txt length")
 		}
 
-		log.Println(strings.Split(string(txts[0]), ":"))
+		log.Println("text:", txts[0])
 
 		did := strings.Split(string(txts[0]), "=")
-		if did[0] == "s" {
+		log.Println(did)
+		if did[0] != "did" {
+			log.Println("no did=")
 			return "", errors.New("not did")
 		}
 
 		splitDid := strings.Split(string(did[1]), ":")
-		if splitDid[0] == "s" || splitDid[0] != "did" {
+		log.Println(did)
+		if splitDid[0] == "s" && splitDid[0] != "did" {
+			log.Println("s and not did")
 			return "", errors.New("not did")
 		}
 
+		log.Println("did ok yay")
 		return did[1], nil
 	}
 

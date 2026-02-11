@@ -1,7 +1,6 @@
 package main
 
 import (
-	"encoding/base64"
 	"encoding/json"
 	"io"
 	"log"
@@ -9,6 +8,8 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/itzevvv/chat/account-server/data"
+	"github.com/itzevvv/chat/common/chatty"
 	"github.com/itzevvv/chat/common/chatty/api"
 	"github.com/itzevvv/chat/common/util"
 )
@@ -105,60 +106,73 @@ func (s *AccountServer) SessionsCreateSession(w http.ResponseWriter, r *http.Req
 		return
 	}
 
+	log.Println("received:", r.Body)
+
 	r.Body = http.MaxBytesReader(w, r.Body, 1048576) // 1MB
 
+	var json_str string
+	if err := json.NewDecoder(r.Body).Decode(&json_str); err != nil {
+		log.Println("json decode err:", err)
+		return
+	}
+
 	var session api.SessionLogin
-	err := json.NewDecoder(r.Body).Decode(&session)
-	if err != nil {
+	if err := json.Unmarshal([]byte(json_str), &session); err != nil {
 		log.Println("decode fail", err.Error())
 		util.ReplyErrorJson(w, err.Error(), http.StatusBadRequest)
 		return
 	}
 
-	hash := ""
+	//hash := ""
 
 	// get did
 	// pass to function
 	//data.CheckIfAccountExistsWithPassword()
 
-	// try to log in
-	// TODO: better probably more secure method, this is just
-	// to get a working build going
-	for _, uAccount := range s.users {
-		if uAccount.UserAccount.Handle == session.Handle {
-			hash = uAccount.Hash
-			break
-		}
-	}
-
-	if hash == "" {
-		util.ReplyErrorJson(w, "Handle or Password incorrect", http.StatusBadRequest)
+	uDid, err := util.GetDidFromHandle(session.Handle)
+	if err != nil {
+		util.ReplyErrorJson(w, "Could not resolve handle", http.StatusBadRequest)
 		return
 	}
 
-	if base64.StdEncoding.EncodeToString([]byte(session.Password)) != hash {
+	if data.CheckIfAccountExistsWithPassword(uDid, session.Password) != nil {
 		util.ReplyErrorJson(w, "Handle or Password incorrect", http.StatusBadRequest)
 		return
+	} else {
+		log.Println("found acc")
 	}
 
-	jwt := ""
-
-	for uDid, uAccount := range s.users {
-		if uAccount.UserAccount.Handle == session.Handle {
-			token, err := util.GenerateJWTForDid(uAccount.UserAccount.Did)
-			if err != nil {
-				util.ReplyErrorJson(w, "Could not generate jwt", http.StatusBadRequest)
-				return
-			}
-			newSession := UserSessionData{
-				SessionToken: token,
-				FriendlyName: "Account @ " + strconv.FormatInt(time.Now().Unix(), 10),
-			}
-			uAccount.AccountSessions = append(uAccount.AccountSessions, newSession)
-			s.users[uDid] = uAccount
-			jwt = newSession.SessionToken
-			break
+	uAccount, ok := s.users[uDid]
+	log.Println("a", uAccount, "| b", ok)
+	if !ok {
+		log.Println("no user, creating session data")
+		s.users[uDid] = UserAccountData{
+			AccountSessions: make([]UserSessionData, 0),
+			ServerTokens:    make(map[string]string),
+			UserAccount: chatty.User{
+				Handle: session.Handle,
+				Did:    uDid,
+			},
 		}
+	}
+
+	token, err := util.GenerateJWTForDid(uAccount.UserAccount.Did)
+	if err != nil {
+		util.ReplyErrorJson(w, "Could not generate jwt", http.StatusBadRequest)
+		return
+	}
+	newSession := UserSessionData{
+		SessionToken: token,
+		FriendlyName: "Account @ " + strconv.FormatInt(time.Now().Unix(), 10),
+	}
+	uAccount.AccountSessions = append(uAccount.AccountSessions, newSession)
+	s.users[uDid] = uAccount
+
+	jwt := newSession.SessionToken
+
+	if jwt == "" {
+		util.ReplyErrorJson(w, "Failed to generate jwt", http.StatusBadRequest)
+		return
 	}
 
 	w.Header().Set("Content-Type", "application/json")

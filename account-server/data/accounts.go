@@ -84,13 +84,15 @@ func CheckIfAccountExistsWithPassword(did string, passwordPlain string) error {
 		foundBcrypt string
 	)
 
-	err = rows.Scan(&foundDid, &foundBcrypt)
-	if err != nil {
-		log.Println("err while scanning:", err)
-	}
+	for rows.Next() {
+		err = rows.Scan(&foundDid, &foundBcrypt)
+		if err != nil {
+			log.Println("err while scanning:", err)
+		}
 
-	if err := bcrypt.CompareHashAndPassword([]byte(foundBcrypt), []byte(passwordPlain)); err != nil {
-		log.Println("err:", err)
+		if err := bcrypt.CompareHashAndPassword([]byte(foundBcrypt), []byte(passwordPlain)); err != nil {
+			log.Println("err:", err)
+		}
 	}
 
 	return nil
